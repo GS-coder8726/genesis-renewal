@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>天地創造 リニューアル - 読み聞かせ絵本プレイヤー</title>
+    <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --glass-bg: rgba(0, 0, 0, 0.4);
+            --glass-border: rgba(255, 255, 255, 0.2);
+            --text-color: #ffffff;
+            --font-size: 1.4rem; /* ユーザー要望: 少し小さめに */
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+        body { font-family: 'Zen Maru Gothic', sans-serif; background-color: #000; color: var(--text-color); overflow: hidden; width: 100vw; height: 100vh; }
+
+        #background-container { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+        .bg-element { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1.0s ease-in-out; display: none; }
+        .bg-element.active { display: block; opacity: 1; }
+
+        #content-overlay {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 80%;
+            max-width: 1000px;
+            padding: 20px 30px;
+            background: var(--glass-bg);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid var(--glass-border);
+            border-radius: 15px;
+            z-index: 10;
+            text-align: center;
+            opacity: 0;
+            transition: opacity 0.5s ease;
+        }
+        #content-overlay.visible { opacity: 1; }
+        #script-text { font-size: var(--font-size); line-height: 1.5; font-weight: 700; letter-spacing: 0.05em; }
+
+        #controls { position: fixed; bottom: 20px; right: 20px; z-index: 20; display: flex; gap: 10px; }
+        .btn { background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.3); color: white; padding: 8px 15px; border-radius: 5px; cursor: pointer; font-size: 0.9rem; transition: 0.3s; }
+        .btn:hover { background: rgba(255,255,255,0.4); }
+
+        #page-info { position: fixed; top: 15px; left: 15px; background: rgba(0,0,0,0.4); padding: 5px 12px; border-radius: 10px; font-size: 0.8rem; z-index: 20; color: #ccc; }
+        #hint { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 1.2rem; color: rgba(255,255,255,0.6); z-index: 30; pointer-events: none; }
+    </style>
+</head>
+<body onclick="nextPage()">
+    <div id="page-info">第 <span id="current-page-num">0</span> / <span id="total-pages">0</span> ページ</div>
+    <div id="controls">
+        <button class="btn" onclick="event.stopPropagation(); prevPage()">[←] 前へ</button>
+        <button class="btn" onclick="event.stopPropagation(); nextPage()">[→] 次へ</button>
+    </div>
+    <div id="hint">画面をクリックしてスタート</div>
+    <div id="background-container"></div>
+    <div id="content-overlay"><div id="script-text"></div></div>
+
+    <script>
+        const pages = [
+            // Scene 0
+            { type: 'img', src: 'assets/images/0-1.png', text: '神様の、素敵なプレゼント。世界の、始まり。' },
+            // Scene 1
+            { type: 'img', src: 'assets/images/1-1.png', text: 'ずっと、ずっと昔のこと。何もない、真っ暗なところで、神様は思いました。「これから作る、アダムとエバが、にっこり笑うような、大きなプレゼントを作ろう！」' },
+            { type: 'vid', src: 'assets/videos/1-2.mp4', text: '「まずは、真っ暗だと怖いかもしれないね。よし！」' },
+            { type: 'vid', src: 'assets/videos/1-3.mp4', text: 'ぴかーっ！神様が言うと、明るい光ができました。' },
+            { type: 'img', src: 'assets/images/1-4.png', text: '「おはよう」の朝と、「おやすみなさい」の夜の、始まりです。' },
+            // Scene 2
+            { type: 'vid', src: 'assets/videos/2-1.mp4', text: '「アダムとエバが、気持ちよくお散歩できるようにしよう」ざぶーん！ふわふわー。神様は、広いお空と、青い海、' },
+            { type: 'img', src: 'assets/images/2-2.png', text: 'そして、大地を作りました。' },
+            { type: 'vid', src: 'assets/videos/2-3.mp4', text: '「おなかがすいたら、大変だ。美味しいものも、よいしょ！」にょきにょき！ぽわん！' },
+            { type: 'img', src: 'assets/images/2-4.png', text: '赤いりんごの木や、きれいなお花が、いっぱいできました。' },
+            // Scene 3
+            { type: 'vid', src: 'assets/videos/3-1.mp4', text: '「お外で元気に遊べるように、大きなお日様を飾ろう。ぽっかぽか！」' },
+            { type: 'vid', src: 'assets/videos/3-2.mp4', text: '「夜は、ぐっすり眠れるように、お月様と、お星様を飾ろう。きらきらきら！」' },
+            { type: 'img', src: 'assets/images/3-3.png', text: '神様は、アダムとエバが喜ぶ顔を想像して、ニコニコしています。' },
+            // Scene 4
+            { type: 'img', src: 'assets/images/4-1.png', text: '「そうだ。お友達がいたほうが、きっと楽しいぞ！」神様が言うと……' },
+            { type: 'vid', src: 'assets/videos/4-2.mp4', text: 'すいすい！海には、お魚さんたち。' },
+            { type: 'vid', src: 'assets/videos/4-3.mp4', text: 'ぱたぱた！お空には、ことりさんたちが、やってきました。かくれんぼして、遊んでいます。' },
+            // Scene 5
+            { type: 'img', src: 'assets/images/5-1.png', text: '「まだまだ、お友達をよぼう！」' },
+            { type: 'vid', src: 'assets/videos/5-2.mp4', text: 'のっしのっし！ぴょんぴょん！地面にも、ゾウさんやウサギさん、たくさんの動物たちがやってきました。' },
+            { type: 'img', src: 'assets/images/5-3.png', text: '「さあ、プレゼントの準備は、できたぞ！」' },
+            // Scene 6
+            { type: 'vid', src: 'assets/videos/6-1.mp4', text: '神様は、とうとう、一番大事な、「アダム」と「エバ」を作りました。「はじめまして、アダム、エバ。' },
+            { type: 'vid', src: 'assets/videos/6-2.mp4', text: 'この世界は全部、あなたたちのために頑張って作った、素敵なプレゼントだよ。' },
+            { type: 'img', src: 'assets/images/6-3.png', text: 'だいすきだよ！」' },
+            { type: 'img', src: 'assets/images/6-4.png', text: 'アダムとエバは、キラキラした世界と、たくさんのお友達を見て、飛び上がって喜びました。' },
+            // Scene 7
+            { type: 'vid', src: 'assets/videos/7-1.mp4', text: '神様は、笑顔で遊ぶアダムとエバ、そして動物たちを見て、とっても嬉しい気持ちになりました。' },
+            { type: 'img', src: 'assets/images/7-2.png', text: '「素晴らしい世界ができた。さあ、今日はゆっくり休もう。」' },
+            { type: 'img', src: 'assets/images/7-3.png', text: '神様は、ほっと一休み。' },
+            { type: 'img', src: 'assets/images/7-4.png', text: 'みんな、神様の、大事な、だいじな、宝物。これからも、ずーっと、一緒にいようね。' }
+        ];
+
+        let curIdx = -1;
+        const bgContainer = document.getElementById('background-container');
+        document.getElementById('total-pages').innerText = pages.length;
+
+        pages.forEach((page, idx) => {
+            if (page.type === 'vid') {
+                const v = document.createElement('video');
+                v.src = page.src; v.className = 'bg-element'; v.loop = true; v.muted = true;
+                v.setAttribute('playsinline', ''); bgContainer.appendChild(v);
+            } else {
+                const i = document.createElement('img');
+                i.src = page.src; i.className = 'bg-element'; bgContainer.appendChild(i);
+            }
+        });
+
+        const bgEls = document.querySelectorAll('.bg-element');
+
+        function update() {
+            document.getElementById('hint').style.display = 'none';
+            bgEls.forEach((el, i) => {
+                el.classList.remove('active');
+                if (pages[i].type === 'vid') el.pause();
+            });
+            const cur = bgEls[curIdx];
+            cur.classList.add('active');
+            if (pages[curIdx].type === 'vid') cur.play();
+
+            const overlay = document.getElementById('content-overlay');
+            const txt = document.getElementById('script-text');
+            overlay.classList.remove('visible');
+            setTimeout(() => {
+                txt.innerText = pages[curIdx].text;
+                overlay.classList.add('visible');
+            }, 300);
+            document.getElementById('current-page-num').innerText = curIdx + 1;
+        }
+
+        function nextPage() { if (curIdx < pages.length - 1) { curIdx++; update(); } else { alert("おしまい。ありがとうございました！"); } }
+        function prevPage() { if (curIdx > 0) { curIdx--; update(); } }
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight' || e.key === ' ') nextPage();
+            if (e.key === 'ArrowLeft') prevPage();
+        });
+    </script>
+</body>
+</html>

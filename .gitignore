@@ -1,0 +1,10 @@
+*.py
+*.pyc
+*.mp3
+*.mp4
+!output_narrated_v14.mp4
+.DS_Store
+.gemini/
+__pycache__/
+audio_metadata.json
+script.txt
